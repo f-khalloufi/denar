@@ -1,52 +1,58 @@
-# Denar – boutique complète (React + React Native + Vercel)
+# Denar – boutique complète (React + React Native + Firebase + Vercel)
 
 ```
-web/      Site React + API + admin  (Next.js)  -> à déployer sur Vercel
-mobile/   Application React Native (Expo)      -> utilise l'API du site
-logo/     Logo (SVG)
+web/            Site React + API + admin  (Next.js)  -> à déployer sur Vercel
+mobile/         Application React Native (Expo)      -> utilise l'API du site
+logo/           Logo (SVG)
+firestore.rules Règles Firestore : aucun accès direct, tout passe par l'API
 ```
 
 Pile technique, la plus simple possible :
 - **Next.js** : le site React et l'API dans un seul projet (aucun serveur séparé)
-- **Neon Postgres** : la base de données (gratuite, branchée en un clic depuis Vercel)
+- **Firebase Firestore** : la base de données (gratuite pour démarrer, aucune table à créer)
 - **Vercel Blob** : les photos des produits
 - **Expo / React Native** : l'application mobile
 
-Les tables et les catégories sont créées automatiquement au premier chargement du site : aucune commande de base de données à lancer.
+Les catégories, les modes de paiement et le compte admin sont créés automatiquement au premier chargement du site.
 
-## 1. Mettre le site en ligne sur Vercel (environ 10 minutes)
+## 1. Créer la base Firestore (5 minutes)
 
-1. Crée un compte gratuit sur https://vercel.com et un dépôt vide sur https://github.com
-2. Sur ton PC, envoie le projet sur GitHub (ou utilise le glisser-déposer de GitHub) :
-   ```
-   cd denar-vercel
-   git init && git add . && git commit -m "Denar"
-   git branch -M main
-   git remote add origin https://github.com/TON-COMPTE/denar.git
-   git push -u origin main
-   ```
-3. Sur Vercel : **Add New > Project**, choisis ton dépôt, et mets **Root Directory = `web`**. Ne clique pas encore sur Deploy.
-4. Ouvre **Environment Variables** et ajoute :
-   - `JWT_SECRET` : une longue phrase secrète aléatoire
-   - `ADMIN_EMAIL` : ton email d'administrateur
-   - `ADMIN_PASSWORD` : un mot de passe fort
-5. Clique **Deploy** (le premier essai peut s'afficher sans base : c'est normal, on la branche juste après).
-6. Dans le projet Vercel, onglet **Storage** :
-   - **Create Database > Neon (Postgres)** > connecte-la au projet : `DATABASE_URL` est ajoutée toute seule
-   - **Create > Blob** > connecte-le au projet : `BLOB_READ_WRITE_TOKEN` est ajouté tout seul
-7. Onglet **Deployments > Redeploy** pour que le site prenne les nouvelles variables.
-8. Ouvre ton site, clique sur **Compte**, connecte-toi avec `ADMIN_EMAIL` / `ADMIN_PASSWORD`, puis **Ouvrir le panneau admin** et ajoute tes produits.
+1. Va sur https://console.firebase.google.com > **Ajouter un projet** (nom : `denar`, Google Analytics inutile).
+2. Menu **Build > Firestore Database > Créer une base de données**.
+   - Édition **Standard**, emplacement proche (ex. `eur3` Europe), mode **Production**.
+3. Onglet **Règles** : colle le contenu du fichier `firestore.rules` de ce dépôt, puis **Publier**.
+   (Ces règles bloquent tout accès direct : seule l'API de ton site, avec sa clé privée, lit et écrit.)
+4. **Paramètres du projet** (roue dentée) > onglet **Comptes de service** > **Générer une nouvelle clé privée**.
+   Un fichier `.json` est téléchargé. **Garde-le secret** : ne le mets jamais sur GitHub.
 
+## 2. Mettre le site en ligne sur Vercel
+
+1. Sur https://vercel.com : **Add New > Project**, choisis le dépôt `denar`, **Root Directory = `web`**.
+2. Ajoute ces variables d'environnement :
+
+| Nom | Valeur |
+|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | **tout le contenu** du fichier `.json` de l'étape 1.4 (ouvre-le avec le Bloc-notes, copie tout, colle) |
+| `JWT_SECRET` | une longue phrase secrète aléatoire (24 caractères minimum) |
+| `ADMIN_EMAIL` | ton email d'administrateur |
+| `ADMIN_PASSWORD` | un mot de passe fort |
+
+3. Clique **Deploy**.
+4. Onglet **Storage** du projet : **Create > Blob**, connecte-le au projet (`BLOB_READ_WRITE_TOKEN` s'ajoute tout seul).
+5. Onglet **Deployments > Redeploy** pour que les nouvelles variables soient prises en compte.
+6. Ouvre ton site, clique sur **Compte**, connecte-toi avec `ADMIN_EMAIL` / `ADMIN_PASSWORD`, puis **Ouvrir le panneau admin** et ajoute tes produits.
+
+Chaque `git push` sur la branche `main` redéploie le site automatiquement.
 Ton propre nom de domaine : Vercel > Settings > Domains.
 
-## 2. Tester sur ton PC (facultatif)
+## 3. Tester sur ton PC (facultatif)
 ```
 cd web
 npm install
 ```
-Crée `web/.env.local` en copiant `.env.example` et en remplissant les valeurs (la `DATABASE_URL` se copie depuis Neon, via Vercel > Storage). Puis `npm run dev` et ouvre http://localhost:3000.
+Crée `web/.env.local` en copiant `.env.example` et en remplissant les valeurs, puis `npm run dev` et ouvre http://localhost:3000.
 
-## 3. Application mobile
+## 4. Application mobile
 Voir `mobile/README.md` : mets l'adresse de ton site Vercel dans `App.js`, puis `npx expo start`.
 
 ## Comment ça marche
@@ -54,7 +60,12 @@ Voir `mobile/README.md` : mets l'adresse de ton site Vercel dans `App.js`, puis 
 - Admin : produits (photos), commandes (statuts, stock remis si annulée), modes de paiement, catégories, suppression d'avis
 - Paiements : à la livraison, virement, D17/Flouci (instructions affichées au client, tu vérifies le paiement toi-même). Un paiement par carte en ligne (Konnect) peut s'ajouter plus tard.
 
+## Données dans Firestore
+`users`, `emails` (unicité des emails), `categories`, `products`, `orders` (avec les lignes de commande), `reviews`, `payment_methods`, `meta` (compteurs : numéros 1, 2, 3…).
+Tu peux les consulter et les modifier dans la console Firebase.
+
 ## À savoir
 - Photos : 4 Mo maximum par envoi (limite de Vercel).
-- Sécurité : mots de passe chiffrés, connexion par jeton (7 jours), droits admin vérifiés côté serveur, prix et stock recalculés côté serveur.
+- Sécurité : mots de passe chiffrés, connexion par jeton (7 jours), droits admin vérifiés côté serveur, prix et stock recalculés côté serveur dans une transaction (pas de survente).
+- Les quotas gratuits de Firestore suffisent pour démarrer. Pour une très grosse boutique, les statistiques admin (qui relisent les commandes) pourront être optimisées.
 - Vente de produits à base de nicotine (puffs) : réglementée, vérifie les règles applicables en Tunisie.

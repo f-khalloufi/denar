@@ -1,12 +1,16 @@
-import { sql } from '@/lib/db';
+import { col } from '@/lib/db';
 import { route } from '@/lib/server';
 
+const count = async q => (await q.count().get()).data().count;
+
 export const GET = route(async () => {
-  const [s] = await sql`select
-    (select count(*)::int from orders) as orders,
-    (select count(*)::int from products where active) as products,
-    (select count(*)::int from users where role = 'CLIENT') as customers,
-    (select count(*)::int from orders where status = 'PENDING') as pending,
-    (select coalesce(sum(total), 0) from orders where status <> 'CANCELLED') as revenue`;
-  return { ...s, revenue: Number(s.revenue) };
+  const [orders, products, customers, pending, all] = await Promise.all([
+    count(col('orders')),
+    count(col('products').where('active', '==', true)),
+    count(col('users').where('role', '==', 'CLIENT')),
+    count(col('orders').where('status', '==', 'PENDING')),
+    col('orders').get(),
+  ]);
+  const revenue = all.docs.reduce((s, d) => (d.data().status === 'CANCELLED' ? s : s + d.data().total), 0);
+  return { orders, products, customers, pending, revenue: Math.round(revenue * 1000) / 1000 };
 }, { admin: true });

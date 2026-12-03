@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { SignJWT, jwtVerify } from 'jose';
-import { init, sql } from './db';
+import { init, col, db, row, now, createDoc, reserveId, FieldValue } from './db';
+import { bad } from './errors';
+
+export { bad };
 
 const key = () => {
   if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET manquant');
   return new TextEncoder().encode(process.env.JWT_SECRET);
 };
-class HttpError extends Error { constructor(m, status) { super(m); this.status = status; } }
-export const bad = (m, status = 400) => new HttpError(m, status);
 export const sign = u => new SignJWT({ id: u.id, role: u.role }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('7d').sign(key());
 
 // Enveloppe commune : base prête, connexion, droits, JSON, erreurs
@@ -28,7 +29,6 @@ export function route(fn, { auth = false, admin = false } = {}) {
       const body = isJson ? await req.json().catch(() => ({})) : {};
       return NextResponse.json(await fn({ req, user, params, body }));
     } catch (e) {
-      if (e.code === '23505') return NextResponse.json({ error: 'Cette valeur existe déjà' }, { status: 409 });
       if (!e.status) console.error(e);
       return NextResponse.json({ error: e.status ? e.message : 'Erreur serveur' }, { status: e.status || 500 });
     }
@@ -38,46 +38,106 @@ export function route(fn, { auth = false, admin = false } = {}) {
 export const userOut = u => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, address: u.address, role: u.role });
 
 // ---------- produits ----------
-export const productRows = id => sql`
-  select p.*, c.name as category, coalesce(r.avg, 0) as rating, coalesce(r.n, 0) as review_count
-  from products p
-  left join categories c on c.id = p.category_id
-  left join (select product_id, avg(rating) as avg, count(*) as n from reviews group by product_id) r on r.product_id = p.id
-  where p.active and (${id}::int is null or p.id = ${id})
-  order by p.id desc`;
-export const productOut = p => ({
-  id: p.id, name: p.name, description: p.description, price: Number(p.price), stock: p.stock,
-  images: p.images, colors: p.colors, nicotine: p.nicotine, specs: p.specs, category: p.category,
-  rating: Math.round(Number(p.rating) * 10) / 10, reviewCount: Number(p.review_count),
+async function categoryNames() {
+  const s = await col('categories').get();
+  return Object.fromEntries(s.docs.map(d => [Number(d.id), d.data().name]));
+}
+const productOut = (p, cats) => ({
+  id: p.id, name: p.name, description: p.description, price: p.price, stock: p.stock,
+  images: p.images, colors: p.colors, nicotine: p.nicotine, specs: p.specs,
+  category: cats[p.categoryId] ?? null,
+  rating: p.reviewCount ? Math.round((p.ratingSum / p.reviewCount) * 10) / 10 : 0,
+  reviewCount: p.reviewCount || 0,
 });
+export async function listProducts() {
+  const [snap, cats] = await Promise.all([col('products').where('active', '==', true).get(), categoryNames()]);
+  return snap.docs.map(row).sort((a, b) => b.id - a.id).map(p => productOut(p, cats));
+}
+export async function getProduct(id) {
+  const [s, cats] = await Promise.all([col('products').doc(String(id)).get(), categoryNames()]);
+  if (!s.exists || !s.data().active) throw bad('Produit introuvable', 404);
+  return productOut(row(s), cats);
+}
 const list = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean).slice(0, 10);
+export async function categoryIdByName(name) {
+  const s = await col('categories').where('name', '==', name).limit(1).get();
+  return s.empty ? createDoc('categories', { name }) : Number(s.docs[0].id);
+}
 export async function readProduct(b) {
   const price = Number(b.price);
   if (!String(b.name || '').trim() || b.price === '' || !(price >= 0)) throw bad('Nom et prix requis');
-  let categoryId = null;
-  if (b.category) {
-    const [c] = await sql`insert into categories (name) values (${String(b.category).trim()})
-      on conflict (name) do update set name = excluded.name returning id`;
-    categoryId = c.id;
-  }
   return {
     name: String(b.name).trim(), description: String(b.description || ''), price,
-    stock: Math.max(0, parseInt(b.stock) || 0), specs: String(b.specs || ''), categoryId,
+    stock: Math.max(0, parseInt(b.stock) || 0), specs: String(b.specs || ''),
+    categoryId: b.category ? await categoryIdByName(String(b.category).trim()) : null,
     images: Array.isArray(b.images) ? b.images.map(String).slice(0, 3) : [],
     colors: list(b.colors), nicotine: list(b.nicotine),
   };
 }
+export async function createProduct(b) {
+  const id = await createDoc('products', { ...(await readProduct(b)), active: true, ratingSum: 0, reviewCount: 0, createdAt: now() });
+  return getProduct(id);
+}
 
 // ---------- commandes ----------
 export async function listOrders(uid = null) {
-  const rows = await sql`
-    select o.*, coalesce(json_agg(json_build_object('name', i.name, 'color', i.color, 'nicotine', i.nicotine,
-      'quantity', i.quantity, 'price', i.price) order by i.id) filter (where i.id is not null), '[]'::json) as items
-    from orders o left join order_items i on i.order_id = o.id
-    where (${uid}::int is null or o.user_id = ${uid})
-    group by o.id order by o.id desc`;
-  return rows.map(o => ({
-    id: o.id, customerName: o.customer_name, phone: o.phone, address: o.address, total: Number(o.total),
-    payment: o.payment, status: o.status, createdAt: o.created_at, items: o.items,
+  const snap = await (uid ? col('orders').where('userId', '==', uid) : col('orders')).get();
+  return snap.docs.map(row).sort((a, b) => b.id - a.id).map(o => ({
+    id: o.id, customerName: o.customerName, phone: o.phone, address: o.address, total: o.total,
+    payment: o.payment, status: o.status, createdAt: o.createdAt, items: o.items,
   }));
+}
+
+const sumBy = items => items.reduce((m, i) => ((m[i.productId] = (m[i.productId] || 0) + i.quantity), m), {});
+
+// Création atomique : prix, stock et numéro de commande dans la même transaction
+export async function placeOrder({ items, customerName, phone, address, code, userId }) {
+  const wanted = items.slice(0, 50).map(i => ({
+    productId: Number(i.productId), quantity: parseInt(i.quantity), color: i.color || null, nicotine: i.nicotine || null }));
+  if (wanted.some(i => !Number.isInteger(i.productId) || !(i.quantity > 0))) throw bad('Quantité invalide');
+  const ids = [...new Set(wanted.map(i => i.productId))];
+  return db().runTransaction(async tx => {
+    const snaps = await tx.getAll(...ids.map(id => col('products').doc(String(id))));
+    const products = {};
+    snaps.forEach((s, k) => { if (s.exists && s.data().active) products[ids[k]] = s.data(); });
+    const need = {}, lines = [];
+    let total = 0;
+    for (const i of wanted) {
+      const p = products[i.productId];
+      if (!p) throw bad('Produit indisponible');
+      if (p.colors.length && !p.colors.includes(i.color)) throw bad('Choisissez une couleur valide pour ' + p.name);
+      if (p.nicotine.length && !p.nicotine.includes(i.nicotine)) throw bad('Choisissez un taux valide pour ' + p.name);
+      need[i.productId] = (need[i.productId] || 0) + i.quantity;
+      if (p.stock < need[i.productId]) throw bad('Stock insuffisant : ' + p.name);
+      total += p.price * i.quantity;
+      lines.push({ productId: i.productId, name: p.name, color: i.color, nicotine: i.nicotine, quantity: i.quantity, price: p.price });
+    }
+    total = Math.round(total * 1000) / 1000;
+    const id = await reserveId(tx, 'orders');
+    for (const pid of ids) tx.update(col('products').doc(String(pid)), { stock: FieldValue.increment(-need[pid]) });
+    tx.set(col('orders').doc(String(id)), {
+      userId: userId ?? null, customerName, phone, address, total, payment: code, status: 'PENDING',
+      createdAt: now(), items: lines, productIds: ids });
+    return { id, total };
+  });
+}
+
+// Changement de statut ; une annulation remet le stock
+export function setOrderStatus(id, status) {
+  return db().runTransaction(async tx => {
+    const ref = col('orders').doc(String(id));
+    const s = await tx.get(ref);
+    if (!s.exists) throw bad('Commande introuvable', 404);
+    const o = s.data();
+    if (o.status === 'CANCELLED') throw bad('Une commande annulée ne peut plus changer');
+    let back = [];
+    if (status === 'CANCELLED') {
+      const q = sumBy(o.items), ids = Object.keys(q);
+      const refs = ids.map(pid => col('products').doc(pid));
+      const snaps = refs.length ? await tx.getAll(...refs) : [];
+      back = snaps.map((p, k) => (p.exists ? [refs[k], q[ids[k]]] : null)).filter(Boolean);
+    }
+    tx.update(ref, { status });
+    for (const [pref, qty] of back) tx.update(pref, { stock: FieldValue.increment(qty) });
+  });
 }

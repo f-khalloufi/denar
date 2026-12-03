@@ -1,11 +1,13 @@
-import { sql } from '@/lib/db';
+import { col, db } from '@/lib/db';
 import { route, bad } from '@/lib/server';
 
 export const DELETE = route(async ({ params }) => {
   const id = Number(params.id);
-  const [{ n }] = await sql`select count(*)::int as n from products where category_id = ${id} and active`;
-  if (n) throw bad('Catégorie non vide');
-  await sql`update products set category_id = null where category_id = ${id}`;
-  await sql`delete from categories where id = ${id}`;
+  const products = (await col('products').where('categoryId', '==', id).get()).docs;
+  if (products.some(d => d.data().active)) throw bad('Catégorie non vide');
+  const batch = db().batch();
+  products.forEach(d => batch.update(d.ref, { categoryId: null }));
+  batch.delete(col('categories').doc(String(id)));
+  await batch.commit();
   return { ok: true };
 }, { admin: true });

@@ -1,63 +1,97 @@
-import { neon } from '@neondatabase/serverless';
+import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import bcrypt from 'bcryptjs';
+import { bad } from './errors';
 
-// Connexion créée à la demande (le build n'a pas besoin de la base)
+export { FieldValue };
+
+// ---------- connexion Firestore (créée à la demande) ----------
 let client;
-const db = () => (client ||= neon(process.env.DATABASE_URL));
-export const sql = (strings, ...values) => db()(strings, ...values);
-sql.transaction = queries => db().transaction(queries);
+export function db() {
+  if (client) return client;
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT manquant');
+  let account;
+  try { account = JSON.parse(raw); }
+  catch {
+    try { account = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); }
+    catch { throw new Error('FIREBASE_SERVICE_ACCOUNT invalide : colle tout le contenu du fichier JSON'); }
+  }
+  account.private_key = String(account.private_key || '').replace(/\\n/g, '\n');
+  client = getFirestore(getApps()[0] || initializeApp({ credential: cert(account) }));
+  return client;
+}
+export const col = name => db().collection(name);
 
-// Crée les tables et les données de départ au premier appel : aucune commande à lancer
+// ---------- numéros (1, 2, 3...) pour garder des identifiants simples ----------
+// À appeler dans une transaction, après toutes les lectures et avant les écritures.
+export async function reserveId(tx, name) {
+  const ref = col('meta').doc('counters');
+  const snap = await tx.get(ref);
+  const n = ((snap.exists && snap.data()[name]) || 0) + 1;
+  tx.set(ref, { [name]: n }, { merge: true });
+  return n;
+}
+// Crée un document avec le prochain numéro et renvoie ce numéro
+export const createDoc = (name, data) =>
+  db().runTransaction(async tx => {
+    const id = await reserveId(tx, name);
+    tx.set(col(name).doc(String(id)), data);
+    return id;
+  });
+export const row = d => ({ id: Number(d.id), ...d.data() });
+export const now = () => new Date().toISOString();
+
+// ---------- utilisateurs (email unique garanti par le document emails/<email>) ----------
+const emailRef = email => col('emails').doc(encodeURIComponent(email.trim().toLowerCase()));
+
+export async function getUser(id) {
+  const s = await col('users').doc(String(id)).get();
+  return s.exists ? row(s) : null;
+}
+export async function userByEmail(email) {
+  const e = await emailRef(email).get();
+  return e.exists ? getUser(e.data().userId) : null;
+}
+export function createUser({ name, email, password, phone = null, address = null, role = 'CLIENT' }) {
+  email = email.trim().toLowerCase();
+  const eref = emailRef(email);
+  return db().runTransaction(async tx => {
+    if ((await tx.get(eref)).exists) throw bad('Cet email est déjà utilisé', 409);
+    const id = await reserveId(tx, 'users');
+    const user = { name, email, password, phone, address, role, createdAt: now() };
+    tx.set(col('users').doc(String(id)), user);
+    tx.set(eref, { userId: id });
+    return { id, ...user };
+  });
+}
+
+// ---------- données de départ, créées au premier appel ----------
+const PAYMENTS = [
+  { code: 'cod', label: 'Paiement à la livraison', info: '', enabled: true },
+  { code: 'bank', label: 'Virement bancaire', info: 'RIB : (à compléter dans Admin)', enabled: false },
+  { code: 'd17', label: 'D17 / Flouci', info: 'Numéro : (à compléter dans Admin)', enabled: false },
+];
+
 let ready;
 export function init() {
   if (!ready) ready = setup().catch(e => { ready = null; throw e; });
   return ready;
 }
-
 async function setup() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL manquant');
-  await sql.transaction([
-    sql`create table if not exists users (
-      id serial primary key, name text not null, email text unique not null, password text not null,
-      phone text, address text, role text not null default 'CLIENT', created_at timestamptz not null default now())`,
-    sql`create table if not exists categories (id serial primary key, name text unique not null)`,
-    sql`create table if not exists products (
-      id serial primary key, name text not null, description text not null default '',
-      price numeric(10,3) not null, stock int not null default 0,
-      images jsonb not null default '[]', colors jsonb not null default '[]', nicotine jsonb not null default '[]',
-      specs text not null default '', active boolean not null default true,
-      category_id int references categories(id) on delete set null, created_at timestamptz not null default now())`,
-    sql`create table if not exists payment_methods (
-      code text primary key, label text not null, info text not null default '', enabled boolean not null default false)`,
-    sql`create table if not exists orders (
-      id serial primary key, user_id int references users(id) on delete set null,
-      customer_name text not null, phone text not null, address text not null,
-      total numeric(10,3) not null, payment text not null, status text not null default 'PENDING',
-      created_at timestamptz not null default now())`,
-    sql`create table if not exists order_items (
-      id serial primary key, order_id int not null references orders(id) on delete cascade,
-      product_id int not null references products(id), name text not null, color text, nicotine text,
-      quantity int not null, price numeric(10,3) not null)`,
-    sql`create table if not exists reviews (
-      id serial primary key, product_id int not null references products(id) on delete cascade,
-      user_id int references users(id) on delete set null, name text not null,
-      rating int not null check (rating between 1 and 5), text text not null,
-      created_at timestamptz not null default now())`,
-  ]);
-
-  const [{ n }] = await sql`select count(*)::int as n from users where role = 'ADMIN'`;
-  if (!n) {
+  const admins = await col('users').where('role', '==', 'ADMIN').limit(1).get();
+  if (admins.empty) {
     const email = process.env.ADMIN_EMAIL, pw = process.env.ADMIN_PASSWORD;
     if (!email || !pw) throw new Error('ADMIN_EMAIL et ADMIN_PASSWORD manquants');
-    await sql`insert into users (name, email, password, role)
-      values ('Admin', ${email.trim().toLowerCase()}, ${await bcrypt.hash(pw, 10)}, 'ADMIN')
-      on conflict (email) do update set role = 'ADMIN'`;
+    try { await createUser({ name: 'Admin', email, password: await bcrypt.hash(pw, 10), role: 'ADMIN' }); }
+    catch (e) {
+      if (e.status !== 409) throw e;   // l'email existe déjà : on le passe administrateur
+      const u = await userByEmail(email);
+      await col('users').doc(String(u.id)).update({ role: 'ADMIN' });
+    }
   }
-  await sql`insert into categories (name)
-    select v from (values ('Portefeuilles'), ('Puffs')) t(v) where not exists (select 1 from categories)`;
-  await sql`insert into payment_methods (code, label, info, enabled) values
-    ('cod', 'Paiement à la livraison', '', true),
-    ('bank', 'Virement bancaire', 'RIB : (à compléter dans Admin)', false),
-    ('d17', 'D17 / Flouci', 'Numéro : (à compléter dans Admin)', false)
-    on conflict do nothing`;
+  if ((await col('categories').limit(1).get()).empty)
+    for (const name of ['Portefeuilles', 'Puffs']) await createDoc('categories', { name });
+  if ((await col('payment_methods').limit(1).get()).empty)
+    await Promise.all(PAYMENTS.map(m => col('payment_methods').doc(m.code).set(m)));
 }

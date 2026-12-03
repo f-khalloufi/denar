@@ -1,27 +1,25 @@
-import { sql } from '@/lib/db';
-import { route, bad, productRows, productOut, readProduct } from '@/lib/server';
+import { col, db } from '@/lib/db';
+import { route, bad, getProduct, readProduct } from '@/lib/server';
 
-export const GET = route(async ({ params }) => {
-  const [p] = await productRows(Number(params.id));
-  if (!p) throw bad('Produit introuvable', 404);
-  return productOut(p);
-});
+export const GET = route(async ({ params }) => getProduct(Number(params.id)));
 
 export const PUT = route(async ({ params, body }) => {
-  const p = await readProduct(body);
-  const r = await sql`update products set name = ${p.name}, description = ${p.description}, price = ${p.price},
-    stock = ${p.stock}, images = ${JSON.stringify(p.images)}::jsonb, colors = ${JSON.stringify(p.colors)}::jsonb,
-    nicotine = ${JSON.stringify(p.nicotine)}::jsonb, specs = ${p.specs}, category_id = ${p.categoryId}
-    where id = ${Number(params.id)} returning id`;
-  if (!r.length) throw bad('Produit introuvable', 404);
-  return productOut((await productRows(r[0].id))[0]);
+  const id = Number(params.id), ref = col('products').doc(String(id));
+  if (!(await ref.get()).exists) throw bad('Produit introuvable', 404);
+  await ref.update(await readProduct(body));
+  return getProduct(id);
 }, { admin: true });
 
 // Produit déjà commandé : on le masque pour garder l'historique, sinon on le supprime
 export const DELETE = route(async ({ params }) => {
-  const id = Number(params.id);
-  const [{ n }] = await sql`select count(*)::int as n from order_items where product_id = ${id}`;
-  if (n) await sql`update products set active = false where id = ${id}`;
-  else await sql`delete from products where id = ${id}`;
+  const id = Number(params.id), ref = col('products').doc(String(id));
+  const used = !(await col('orders').where('productIds', 'array-contains', id).limit(1).get()).empty;
+  if (used) await ref.update({ active: false });
+  else {
+    const batch = db().batch();
+    (await col('reviews').where('productId', '==', id).get()).docs.forEach(d => batch.delete(d.ref));
+    batch.delete(ref);
+    await batch.commit();
+  }
   return { ok: true };
 }, { admin: true });
