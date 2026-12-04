@@ -45,12 +45,31 @@ Les catégories, les modes de paiement et le compte admin sont créés automatiq
 Chaque `git push` sur la branche `main` redéploie le site automatiquement.
 Ton propre nom de domaine : Vercel > Settings > Domains.
 
-## 3. Tester sur ton PC (facultatif)
+## 3. Tester sur ton PC (localhost)
+Le site local utilise la même base Firestore en ligne : il faut la clé `.json` de l'étape 1.4.
+
+1. Installe Node.js (version LTS) : https://nodejs.org
+2. Dans un terminal :
 ```
-cd web
+git clone https://github.com/f-khalloufi/denar
+cd denar/web
 npm install
 ```
-Crée `web/.env.local` en copiant `.env.example` et en remplissant les valeurs, puis `npm run dev` et ouvre http://localhost:3000.
+3. Convertis la clé en une seule ligne (PowerShell) :
+```
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\chemin\vers\cle.json"))
+```
+4. Crée `web/.env.local` (copie de `.env.example`) :
+```
+FIREBASE_SERVICE_ACCOUNT=le_texte_base64_copié
+JWT_SECRET=une-longue-phrase-secrete-de-24-caracteres-minimum
+ADMIN_EMAIL=ton@email.com
+ADMIN_PASSWORD=ton_mot_de_passe
+BLOB_READ_WRITE_TOKEN=...   (facultatif : seulement pour envoyer des photos)
+```
+5. `npm run dev`, puis ouvre http://localhost:3000.
+
+Application mobile en local : dans `mobile/App.js`, mets `const API = 'http://IP-DE-TON-PC:3000'` (IP via `ipconfig`, même Wi-Fi), puis `npx expo start`.
 
 ## 4. Application mobile
 Voir `mobile/README.md` : mets l'adresse de ton site Vercel dans `App.js`, puis `npx expo start`.
@@ -62,7 +81,7 @@ Voir `mobile/README.md` : mets l'adresse de ton site Vercel dans `App.js`, puis 
 
 ## Données dans Firestore
 `users`, `emails` (unicité des emails), `categories`, `products`, `orders` (avec les lignes de commande), `reviews`, `payment_methods`, `meta` (compteurs : numéros 1, 2, 3…).
-Tu peux les consulter et les modifier dans la console Firebase.
+Tu peux les consulter et les modifier dans la console Firebase. Détail des champs : voir [MODELS.md](MODELS.md).
 
 ## À savoir
 - Photos : 4 Mo maximum par envoi (limite de Vercel).
