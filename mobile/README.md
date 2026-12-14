@@ -2,7 +2,7 @@
 
 L'application utilise l'API du site (dossier `web`). Déploie d'abord le site sur Vercel (voir README à la racine).
 
-1. Ouvre `App.js` et remplace `https://TON-SITE.vercel.app` par l'adresse de ton site
+1. Configure l'adresse du site avec `EXPO_PUBLIC_API_URL=https://denar.vercel.app` avant de lancer Expo
 2. `npm install`
 3. `npx expo install --fix`   (aligne les versions des paquets)
 4. `npx expo start`, puis scanne le QR code avec l'application **Expo Go** sur ton téléphone

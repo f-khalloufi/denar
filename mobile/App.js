@@ -3,9 +3,9 @@ import { View, Text as RNText, Image, FlatList, TouchableOpacity, TextInput as R
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 
-// Adresse de ton site déployé sur Vercel (sans / à la fin). Exemple : https://denar.vercel.app
-// Pour tester en local : l'IP de ton PC, ex. http://192.168.1.10:3000 (PC et téléphone sur le même Wi-Fi)
-const API = 'https://TON-SITE.vercel.app';
+// EXPO_PUBLIC_API_URL peut remplacer cette adresse sans modifier le code :
+// EXPO_PUBLIC_API_URL=https://denar.vercel.app npx expo start
+const API = (process.env.EXPO_PUBLIC_API_URL || 'https://TON-SITE.vercel.app').replace(/\/$/, '');
 const INK = '#000', RED = '#e8531f', LINE = '#2a2a2a', CARD = '#141414';
 const ST = { PENDING: 'En attente', PAID: 'Payée', SHIPPED: 'Expédiée', DELIVERED: 'Livrée', CANCELLED: 'Annulée' };
 const money = n => Number(n).toFixed(3) + ' DT';

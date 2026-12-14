@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { SignJWT, jwtVerify } from 'jose';
-import { init, col, db, row, now, createDoc, reserveId, FieldValue } from './db';
+import { init, col, db, row, now, createDoc, reserveId, FieldValue, getUser } from './db';
 import { bad } from './errors';
 
 export { bad };
@@ -23,6 +23,11 @@ export function route(fn, { auth = false, admin = false } = {}) {
         catch { /* jeton expiré ou invalide : traité comme visiteur */ }
       }
       if ((auth || admin) && !user) throw bad('Connexion requise', 401);
+      if ((auth || admin) && user) {
+        const fresh = await getUser(Number(user.id));
+        if (!fresh) throw bad('Compte introuvable', 401);
+        user = { id: fresh.id, role: fresh.role };
+      }
       if (admin && user.role !== 'ADMIN') throw bad('Accès refusé', 403);
       const params = ctx?.params ? await ctx.params : {};
       const isJson = (req.headers.get('content-type') || '').includes('json');
@@ -94,7 +99,8 @@ const sumBy = items => items.reduce((m, i) => ((m[i.productId] = (m[i.productId]
 export async function placeOrder({ items, customerName, phone, address, code, userId }) {
   const wanted = items.slice(0, 50).map(i => ({
     productId: Number(i.productId), quantity: parseInt(i.quantity), color: i.color || null, nicotine: i.nicotine || null }));
-  if (wanted.some(i => !Number.isInteger(i.productId) || !(i.quantity > 0))) throw bad('Quantité invalide');
+  if (wanted.some(i => !Number.isInteger(i.productId) || !Number.isInteger(i.quantity) || !(i.quantity > 0)))
+    throw bad('Quantité invalide');
   const ids = [...new Set(wanted.map(i => i.productId))];
   return db().runTransaction(async tx => {
     const snaps = await tx.getAll(...ids.map(id => col('products').doc(String(id))));
