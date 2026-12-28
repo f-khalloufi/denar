@@ -15,6 +15,18 @@ Pile technique, la plus simple possible :
 
 Les catégories, les modes de paiement et le compte admin sont créés automatiquement au premier chargement du site.
 
+## Langues : français, arabe, anglais
+
+- Le visiteur choisit la langue dans l'en-tête (mémorisée dans son navigateur). À la première visite, le site prend la langue du navigateur, sinon le français.
+- En arabe, tout le site passe de droite à gauche.
+- Les textes du site sont dans `web/lib/i18n.js` (un bloc par langue).
+- Pour les produits, l'admin peut remplir le nom et la description en arabe et en anglais (facultatif). Sinon, le texte français s'affiche.
+
+## Avis et photos
+
+- Les clients notent en cliquant sur 1 à 5 étoiles. La fiche produit affiche la moyenne et la répartition par nombre d'étoiles (cliquer sur une barre filtre les avis).
+- Dans l'admin, chaque produit peut avoir jusqu'à 6 photos : ajout par clic ou glisser-déposer, ordre modifiable, choix de la photo principale, suppression.
+
 ## 1. Créer la base Firestore (5 minutes)
 
 1. Va sur https://console.firebase.google.com > **Ajouter un projet** (nom : `denar`, Google Analytics inutile).

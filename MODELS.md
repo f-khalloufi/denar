@@ -33,7 +33,9 @@ Garantit l'unicité des emails.
 | description | texte | |
 | price | nombre | 49.5 |
 | stock | nombre | 10 |
-| images | liste de textes (3 max) | ["https://..."] |
+| name_ar, name_en | texte (facultatif) : nom en arabe / anglais | "محفظة" |
+| description_ar, description_en | texte (facultatif) | |
+| images | liste de textes (6 max, la première est la principale) | ["https://..."] |
 | colors | liste de textes | ["Marron", "Noir"] |
 | nicotine | liste de textes | ["0mg", "20mg"] |
 | specs | texte, une ligne par info | "Batterie: 950 mAh" |

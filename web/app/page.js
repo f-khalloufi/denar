@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { api, money, stars } from '@/lib/api';
+import { api, stars } from '@/lib/api';
+import { useLang } from '@/components/Lang';
 import Modal from '@/components/Modal';
 import ProductView from '@/components/ProductView';
 import CartView from '@/components/CartView';
@@ -19,6 +20,7 @@ export default function Home() {
   const [user, setUser] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState('');
+  const { t, money, tr, cat, lang, setLang, langs } = useLang();
 
   const reload = useCallback(async () => {
     try {
@@ -33,7 +35,10 @@ export default function Home() {
 
   const close = useCallback(() => setModal(null), []);
   const count = cart.reduce((a, i) => a + i.q, 0);
-  const list = products.filter(p => (q ? p.name.toLowerCase().includes(q.toLowerCase()) : p.category === cur));
+  const needle = q.trim().toLowerCase();
+  const list = products.filter(p => (needle
+    ? [p.name, p.name_ar, p.name_en].some(n => n && n.toLowerCase().includes(needle))
+    : p.category === cur));
 
   function onSession(token, u, keepOpen) {
     localStorage.setItem('dt', token); localStorage.setItem('dme', JSON.stringify(u));
@@ -67,38 +72,41 @@ export default function Home() {
           <circle cx="95" cy="68" r="4.5" fill="#f5f5f5" />
         </svg>
         <h1>DENAR</h1>
-        <input id="q" type="search" placeholder="Rechercher un produit" aria-label="Rechercher" value={q} onChange={e => setQ(e.target.value)} />
-        <button className="hcart" onClick={() => setModal({ type: 'account' })}>{user ? user.name.split(' ')[0] : 'Compte'}</button>
-        <button className="hcart" onClick={() => setModal({ type: 'cart' })}>Panier <span className="badge">{count}</span></button>
+        <input id="q" type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={e => setQ(e.target.value)} />
+        <select className="lang" value={lang} onChange={e => setLang(e.target.value)} aria-label={t('language')}>
+          {langs.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+        </select>
+        <button className="hcart" onClick={() => setModal({ type: 'account' })}>{user ? user.name.split(' ')[0] : t('account')}</button>
+        <button className="hcart" onClick={() => setModal({ type: 'cart' })}>{t('cart')} <span className="badge">{count}</span></button>
       </header>
 
       <main>
         <div className="cats">
-          {cats.map(c => <button key={c.id} className={'chip' + (c.name === cur && !q ? ' on' : '')} onClick={() => pickCat(c.name)}>{c.name}</button>)}
+          {cats.map(c => <button key={c.id} className={'chip' + (c.name === cur && !q ? ' on' : '')} onClick={() => pickCat(c.name)}>{cat(c.name)}</button>)}
         </div>
-        <div className="hero"><h2>{q ? 'Résultats' : cur}</h2></div>
-        {error && <p className="err" style={{ padding: 14 }}>Erreur : {error}</p>}
+        <div className="hero"><h2>{q ? t('results') : cat(cur)}</h2></div>
+        {error && <p className="err" style={{ padding: 14 }}>{t('error')} : {error}</p>}
         <div className="grid">
           {list.map(p => (
             <button className="tile" key={p.id} onClick={() => setModal({ type: 'product', id: p.id })}>
               {p.images[0]
-                ? <img className="pic" src={p.images[0]} alt={p.name} />
-                : <div className="pic" role="img" aria-label={p.name} style={{ background: 'linear-gradient(135deg,#3b2418,#8a5a36)' }}>DENAR</div>}
+                ? <img className="pic" src={p.images[0]} alt={tr(p)} />
+                : <div className="pic" role="img" aria-label={tr(p)} style={{ background: 'linear-gradient(135deg,#3b2418,#8a5a36)' }}>DENAR</div>}
               <div className="t">
-                <b>{p.name}</b><span className="price">{money(p.price)}</span>
-                {p.reviewCount > 0 && <div className="mut" style={{ fontSize: 12 }}><span className="rate">{stars(p.rating)}</span> ({p.reviewCount})</div>}
-                {p.stock < 1 && <div className="sold">Épuisé</div>}
+                <b><bdi>{tr(p)}</bdi></b><span className="price"><bdi>{money(p.price)}</bdi></span>
+                {p.reviewCount > 0 && <div className="mut" style={{ fontSize: 12 }}><span className="rate">{stars(p.rating)}</span> {p.rating.toFixed(1)} ({p.reviewCount})</div>}
+                {p.stock < 1 && <div className="sold">{t('soldOut')}</div>}
               </div>
             </button>
           ))}
-          {!error && list.length === 0 && <p className="mut" style={{ padding: 14 }}>Aucun produit.</p>}
+          {!error && list.length === 0 && <p className="mut" style={{ padding: 14 }}>{t('noProducts')}</p>}
         </div>
       </main>
 
       <footer className="ft">
-        <button onClick={() => setModal({ type: 'account' })}>Mon compte</button>
-        <button onClick={() => setModal({ type: user?.role === 'ADMIN' ? 'admin' : 'account' })}>Admin</button>
-        <span>Paiement à la livraison · Livraison dans toute la Tunisie</span>
+        <button onClick={() => setModal({ type: 'account' })}>{t('myAccount')}</button>
+        <button onClick={() => setModal({ type: user?.role === 'ADMIN' ? 'admin' : 'account' })}>{t('admin')}</button>
+        <span>{t('footer')}</span>
       </footer>
 
       {modal && (
@@ -111,11 +119,11 @@ export default function Home() {
             : <AccountView key={user?.id || 'anon'} user={user} onSession={onSession} onLogout={onLogout} onAdmin={() => setModal({ type: 'admin' })} />)}
           {modal.type === 'age' && (
             <>
-              <h3>Je suis majeur</h3>
-              <p className="mut">Ces produits contiennent de la nicotine. En entrant, je confirme avoir 18 ans ou plus et être autorisé(e) à acheter ces produits dans mon pays.</p>
+              <h3>{t('ageTitle')}</h3>
+              <p className="mut">{t('ageText')}</p>
               <button className="btn" style={{ width: '100%', marginBottom: 8 }}
-                onClick={() => { localStorage.setItem('age18', '1'); setCur('Puffs'); setModal(null); }}>Entrer</button>
-              <button className="btn alt" style={{ width: '100%' }} onClick={close}>Sortir</button>
+                onClick={() => { localStorage.setItem('age18', '1'); setCur('Puffs'); setModal(null); }}>{t('enter')}</button>
+              <button className="btn alt" style={{ width: '100%' }} onClick={close}>{t('leave')}</button>
             </>
           )}
         </Modal>

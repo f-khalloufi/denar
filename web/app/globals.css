@@ -51,3 +51,33 @@ main{padding-bottom:8px}
 .overlay{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:12px}
 .modal{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(94vw,480px);max-height:88vh;overflow:auto;padding:16px;position:relative}
 .modal h3{margin:0 0 10px;font-size:20px}
+
+/* ---- Langues (sélecteur + arabe de droite à gauche) ---- */
+.lang{width:auto;margin:0;padding:7px 6px;background:#fff;color:#231f20;border:0;border-radius:8px;font-size:14px;flex:none}
+[dir=rtl] .tile{text-align:right}[dir=rtl] .x{float:left}
+[dir=rtl] .badge{margin-left:0;margin-right:4px}
+/* ---- Avis : résumé, répartition, étoiles cliquables ---- */
+.ratelink{display:inline-block;margin:0 0 6px;color:var(--mut);text-decoration:none}
+.rsum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:var(--bg);border-radius:12px;padding:14px;margin:8px 0}
+.avg{display:grid;justify-items:center;gap:2px;text-align:center}.avg b{font-size:40px;line-height:1}.avg .rate{font-size:16px}.avg .mut{font-size:12px}
+.dist{display:grid;gap:4px}
+.dist button{display:grid;grid-template-columns:2.6em minmax(0,1fr) 2em;gap:8px;align-items:center;background:none;border:0;border-radius:6px;padding:3px 4px;cursor:pointer;color:var(--fg);font-size:13px;text-align:start;min-height:30px}
+.dist button.on{background:var(--card);outline:1.5px solid var(--red)}
+.dist i{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.dist i span{display:block;height:100%;background:#f5a623}
+.starpick{display:flex;align-items:center;gap:2px;margin:2px 0 8px}
+.starpick button{background:none;border:0;cursor:pointer;font-size:32px;line-height:1;color:var(--line);min-width:44px;min-height:44px;padding:0}
+.starpick button.on{color:#f5a623}.starword{margin-inline-start:8px}
+.linkbtn{background:none;border:0;color:var(--red);cursor:pointer;padding:4px 0;font-weight:600}
+@media(max-width:420px){.rsum{grid-template-columns:minmax(0,1fr)}}
+/* ---- Photos dans l'admin ---- */
+.photos{margin-bottom:6px}
+.phgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}
+.ph{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.ph img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.ph .main{position:absolute;top:4px;inset-inline-start:4px;background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px}
+.phbar{display:flex;justify-content:space-between}
+.phbar button{flex:1;background:none;border:0;cursor:pointer;min-height:36px;font-size:15px}.phbar button:disabled{opacity:.3;cursor:default}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--mut);cursor:pointer;font-size:14px}
+.drop.over{border-color:var(--red);color:var(--red)}
+.thumb{width:44px;height:44px;border-radius:6px;object-fit:cover;background:var(--line);flex:none}
+@media(max-width:520px){header{flex-wrap:wrap;row-gap:10px}header input#q{order:10;flex:1 1 100%;max-width:none}header .lang{margin-inline-start:auto}}

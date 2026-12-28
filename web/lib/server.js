@@ -49,6 +49,8 @@ async function categoryNames() {
 }
 const productOut = (p, cats) => ({
   id: p.id, name: p.name, description: p.description, price: p.price, stock: p.stock,
+  // traductions facultatives (le français reste la langue par défaut)
+  name_ar: p.name_ar || '', name_en: p.name_en || '', description_ar: p.description_ar || '', description_en: p.description_en || '',
   images: p.images, colors: p.colors, nicotine: p.nicotine, specs: p.specs,
   category: cats[p.categoryId] ?? null,
   rating: p.reviewCount ? Math.round((p.ratingSum / p.reviewCount) * 10) / 10 : 0,
@@ -63,6 +65,7 @@ export async function getProduct(id) {
   if (!s.exists || !s.data().active) throw bad('Produit introuvable', 404);
   return productOut(row(s), cats);
 }
+export const MAX_IMAGES = 6;
 const list = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean).slice(0, 10);
 export async function categoryIdByName(name) {
   const s = await col('categories').where('name', '==', name).limit(1).get();
@@ -73,9 +76,11 @@ export async function readProduct(b) {
   if (!String(b.name || '').trim() || b.price === '' || !(price >= 0)) throw bad('Nom et prix requis');
   return {
     name: String(b.name).trim(), description: String(b.description || ''), price,
+    name_ar: String(b.name_ar || '').trim().slice(0, 120), name_en: String(b.name_en || '').trim().slice(0, 120),
+    description_ar: String(b.description_ar || '').slice(0, 3000), description_en: String(b.description_en || '').slice(0, 3000),
     stock: Math.max(0, parseInt(b.stock) || 0), specs: String(b.specs || ''),
     categoryId: b.category ? await categoryIdByName(String(b.category).trim()) : null,
-    images: Array.isArray(b.images) ? b.images.map(String).slice(0, 3) : [],
+    images: Array.isArray(b.images) ? b.images.map(String).filter(u => /^(https?:\/\/|\/)/.test(u)).slice(0, MAX_IMAGES) : [],
     colors: list(b.colors), nicotine: list(b.nicotine),
   };
 }
