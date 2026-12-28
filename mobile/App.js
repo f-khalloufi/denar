@@ -207,7 +207,10 @@ export default function App() {
   return (
     <SafeAreaView style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor={INK} />
-      <Text style={s.logo}>DENAR</Text>
+      <View style={s.logoRow}>
+        <Image source={require('./assets/logo-icon.png')} style={s.logoImg} resizeMode="contain" accessibilityLabel="Denar" />
+        <Text style={s.logo}>DENAR</Text>
+      </View>
       <View style={{ flex: 1 }}>{{ shop: Shop, cart: Cart, account: Account, admin: Admin }[tab]()}</View>
       <View style={s.tabs}>{tabs.map(([k, l]) => (
         <TouchableOpacity key={k} style={s.tab} onPress={() => { setTab(k); setSel(null); setMsg(''); }}>
@@ -217,7 +220,9 @@ export default function App() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' }, pad: { padding: 14, paddingBottom: 40 },
-  logo: { backgroundColor: INK, color: '#f5f5f5', fontSize: 22, letterSpacing: 4, fontWeight: '800', padding: 14, paddingTop: 36 },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: INK, padding: 14, paddingTop: 36 },
+  logoImg: { width: 30, height: 45 },
+  logo: { color: '#f5f5f5', fontSize: 22, letterSpacing: 4, fontWeight: '800' },
   h: { fontSize: 20, fontWeight: '700', marginVertical: 10 }, h2: { fontSize: 17, fontWeight: '700', marginTop: 18, marginBottom: 6 },
   mut: { color: '#a0a0a0' }, err: { color: '#ff7a6b', marginVertical: 8 }, warn: { borderWidth: 1, borderColor: LINE, borderRadius: 8, padding: 10, marginTop: 12, fontSize: 13 },
   card: { flex: 1, margin: 4, backgroundColor: CARD, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: LINE, paddingBottom: 8 },

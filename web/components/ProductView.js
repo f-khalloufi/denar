@@ -58,7 +58,7 @@ export default function ProductView({ product: p, user, onAdd, reload }) {
     <>
       {p.images.length > 0
         ? <div className="gal">{p.images.map((u, i) => <img key={u} src={u} alt={`${name} ${i + 1}`} />)}</div>
-        : <div className="pic" style={{ background: 'linear-gradient(135deg,#3b2418,#8a5a36)' }}>DENAR</div>}
+        : <div className="pic noimg"><img src="/logo-icon.png" alt="" /></div>}
       <h3 style={{ marginTop: 12 }}><bdi>{name}</bdi></h3>
       {rv.count > 0 && (
         <a href="#avis" className="mut ratelink" onClick={e => { e.preventDefault(); document.getElementById('avis')?.scrollIntoView({ behavior: 'smooth' }); }}>

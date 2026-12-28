@@ -81,3 +81,9 @@ main{padding-bottom:8px}
 .drop.over{border-color:var(--red);color:var(--red)}
 .thumb{width:44px;height:44px;border-radius:6px;object-fit:cover;background:var(--line);flex:none}
 @media(max-width:520px){header{flex-wrap:wrap;row-gap:10px}header input#q{order:10;flex:1 1 100%;max-width:none}header .lang{margin-inline-start:auto}}
+
+/* ---- Logo ---- */
+.logo{width:auto;height:40px;flex:none;object-fit:contain}
+header h1 a{color:inherit;text-decoration:none}
+.ftbrand{flex:0 0 100%}.ftlogo{display:block;width:140px;height:auto}
+.pic.noimg{background:#fff;display:grid;place-items:center}.pic.noimg img{width:auto;height:46%;opacity:.9}

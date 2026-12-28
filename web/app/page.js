@@ -63,15 +63,8 @@ export default function Home() {
   return (
     <>
       <header>
-        <svg className="logo" viewBox="0 0 120 120" aria-hidden="true">
-          <rect width="120" height="120" rx="26" fill="#231f20" />
-          <rect x="34" y="24" width="52" height="8" rx="3" fill="#e8531f" opacity=".5" />
-          <rect x="29" y="33" width="62" height="8" rx="3" fill="#e8531f" />
-          <rect x="22" y="42" width="72" height="52" rx="10" fill="#f5f5f5" />
-          <rect x="60" y="58" width="46" height="20" rx="10" fill="#e8531f" />
-          <circle cx="95" cy="68" r="4.5" fill="#f5f5f5" />
-        </svg>
-        <h1>DENAR</h1>
+        <img className="logo" src="/logo-icon.png" alt="" width="30" height="45" />
+        <h1><a href="/" aria-label="Denar">DENAR</a></h1>
         <input id="q" type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={e => setQ(e.target.value)} />
         <select className="lang" value={lang} onChange={e => setLang(e.target.value)} aria-label={t('language')}>
           {langs.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
@@ -91,7 +84,7 @@ export default function Home() {
             <button className="tile" key={p.id} onClick={() => setModal({ type: 'product', id: p.id })}>
               {p.images[0]
                 ? <img className="pic" src={p.images[0]} alt={tr(p)} />
-                : <div className="pic" role="img" aria-label={tr(p)} style={{ background: 'linear-gradient(135deg,#3b2418,#8a5a36)' }}>DENAR</div>}
+                : <div className="pic noimg" role="img" aria-label={tr(p)}><img src="/logo-icon.png" alt="" /></div>}
               <div className="t">
                 <b><bdi>{tr(p)}</bdi></b><span className="price"><bdi>{money(p.price)}</bdi></span>
                 {p.reviewCount > 0 && <div className="mut" style={{ fontSize: 12 }}><span className="rate">{stars(p.rating)}</span> {p.rating.toFixed(1)} ({p.reviewCount})</div>}
@@ -104,6 +97,7 @@ export default function Home() {
       </main>
 
       <footer className="ft">
+        <div className="ftbrand"><img className="ftlogo" src="/logo.png" alt="Denar · Puffs & Portefeuilles" width="140" height="143" /></div>
         <button onClick={() => setModal({ type: 'account' })}>{t('myAccount')}</button>
         <button onClick={() => setModal({ type: user?.role === 'ADMIN' ? 'admin' : 'account' })}>{t('admin')}</button>
         <span>{t('footer')}</span>

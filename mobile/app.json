@@ -1,3 +1,32 @@
-{ "expo": { "name": "Denar", "slug": "denar-mobile", "version": "2.0.0", "orientation": "portrait",
-  "android": { "package": "tn.denar.shop" }, "ios": { "bundleIdentifier": "tn.denar.shop" },
-  "plugins": [["expo-image-picker", { "photosPermission": "Choisir les photos des produits" }]] } }
+{
+  "expo": {
+    "name": "Denar",
+    "slug": "denar-mobile",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "tn.denar.shop",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "tn.denar.shop"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choisir les photos des produits"
+        }
+      ]
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    }
+  }
+}
